@@ -28,7 +28,7 @@ python server.py
 
 AI 解答通过 https://aihubmix.com/v1 接入。优先读取后端环境变量 AIHUBMIX_API_KEY。仅在 xuliang-2003/all-in-rag 的 Codespaces 中兼容以 OPENAI_API_KEY 为名存储的 AIHubMix 密钥。请勿把 OpenAI 官方密钥用于此网关。可在 GitHub 个人 Settings → Codespaces → Codespaces secrets 添加，Repository access 仅选自己的目标仓库，随后重新启动 Codespace。勿将密钥写入源码或聊天。个人密钥适用于该仓库下你的 Codespace，务必只运行可信代码。应用供个人开发使用，不带账户认证。
 
-浏览、收藏和查菜谱不会请求 AIHubMix。点击查询结果里的 「用 AIHubMix 解答」才会向 AIHubMix 发送当前问题和一至两份相关菜谱节选。模型为 gpt-4.1-mini，每次最多输出 350 tokens，不自动重试。每个后端进程最多发起 5 次请求，失败也计数，成功回答按问题在内存缓存，重启会重置。这不是账户级费用上限。
+浏览、收藏和查菜谱不会请求 AIHubMix。点击查询结果里的 「用 AIHubMix 解答」才会向 AIHubMix 发送当前问题和一至两份相关菜谱节选。模型为 coding-glm-5-turbo-free，每次最多输出 350 tokens，不自动重试。每个后端进程最多发起 5 次请求，失败也计数，成功回答按问题在内存缓存，重启会重置。这不是账户级费用上限。
 
 ## 检索实现
 

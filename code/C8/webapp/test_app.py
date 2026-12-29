@@ -50,8 +50,9 @@ class RecipeTest(unittest.TestCase):
         send.assert_called_once()
         self.assertEqual(send.call_args.args[0].full_url, "https://aihubmix.com/v1/chat/completions")
         payload = json.loads(send.call_args.args[0].data)
+        self.assertEqual(payload["model"], "coding-glm-5-turbo-free")
         self.assertFalse(payload["store"])
-        self.assertLessEqual(payload["max_completion_tokens"], 350)
+        self.assertLessEqual(payload["max_tokens"], 350)
         self.assertIn("宫保鸡丁", payload["messages"][1]["content"])
 
 
