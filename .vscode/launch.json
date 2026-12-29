@@ -11,7 +11,7 @@
       "internalConsoleOptions": "openOnSessionStart"
     },
     {
-      "name": "检查 AIHubMix 模型列表（不生成文本）",
+      "name": "检查百炼配置（仅本地）",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/code/C8/webapp/check_access.py",
@@ -20,7 +20,7 @@
       "internalConsoleOptions": "openOnSessionStart"
     },
     {
-      "name": "验证菜谱问答（至多调用一次 AIHubMix）",
+      "name": "验证菜谱问答（至多调用一次百炼）",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/code/C8/webapp/check_live.py",

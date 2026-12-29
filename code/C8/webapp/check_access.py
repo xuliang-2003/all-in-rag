@@ -1,43 +1,52 @@
-"""Manual model discovery. Do not print keys, headers or raw provider responses."""
+"""Local configuration and safe error messages for Alibaba Cloud Model Studio."""
 import json
+import os
 import re
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+
+MODEL = "qwen4-max"
 
 
+def api_key():
+    return os.getenv("DASHSCOPE_API_KEY", "").strip()
 
-def explain(error):
-    body = error.read(32000).decode("utf-8", "ignore").lower()
-    for hint, words in [
-        ("HTML gateway / network policy", ("<html", "cloudflare", "error code: 1010")),
-        ("IP policy", ("ip not", "ip address", "ip is", "ip whitelist", "ip 白名单", "ip不", "ip 限制")),
-        ("region policy", ("region", "country", "地区", "区域")),
-        ("account credit", ("balance", "quota", "余额", "额度")),
-        ("model policy", ("model", "模型")),
-        ("key authorization", ("api key", "invalid token", "令牌", "密钥")),
-    ]:
-        if any(word in body for word in words):
-            return hint
-    return "unclassified"
+
+def endpoint():
+    workspace = os.getenv("DASHSCOPE_WORKSPACE_ID", "").strip().lower()
+    if workspace and not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", workspace):
+        raise ValueError("DASHSCOPE_WORKSPACE_ID 请只填写北京地域业务空间 ID。")
+    host = f"{workspace}.cn-beijing.maas.aliyuncs.com" if workspace else "dashscope.aliyuncs.com"
+    return f"https://{host}/compatible-mode/v1/chat/completions"
+
+
+def config_error():
+    if not api_key():
+        return "未检测到 DASHSCOPE_API_KEY。请在 Codespaces 个人密钥中授权本仓库并重启。"
+    try:
+        endpoint()
+    except ValueError as err:
+        return str(err)
+    return ""
+
+
+def explain(err):
+    # Only show fixed messages. The upstream body can contain private identifiers.
+    try:
+        payload = json.loads(err.read(32768))
+        code = str(payload.get("error", payload).get("code", "")).lower()
+    except (ValueError, AttributeError, OSError):
+        code = ""
+    if "quota" in code or "arrearage" in code or "balance" in code:
+        return "请检查百炼账户可用额度和余额。"
+    if "model" in code:
+        return "请检查北京地域业务空间是否已开通 qwen4-max。"
+    return {
+        400: "请检查模型参数和问题内容。",
+        401: "请检查 DASHSCOPE_API_KEY 是否有效且属于北京地域。",
+        403: "请核对业务空间、模型权限和账户状态。",
+        404: "请检查业务空间 ID 和 qwen4-max 是否可用。",
+        429: "请检查百炼请求频率和额度。",
+    }.get(err.code, "请稍后检查百炼服务状态。")
 
 
 if __name__ == "__main__":
-    from server import MODEL, gateway_key
-    key = gateway_key()
-    if not key:
-        print("AIHubMix: missing credential")
-    else:
-        req = Request("https://aihubmix.com/v1/models", headers={"User-Agent": "CookRAG/1.0"})
-        req.add_unredirected_header("Authorization", "Bearer " + key)
-        try:
-            with urlopen(req, timeout=15) as res:
-                ids = {row["id"] for row in json.load(res)["data"]}
-            names = sorted(x for x in ids if re.fullmatch(r"[a-zA-Z0-9_./:+-]{1,80}", x)
-                           and not x.startswith(("sk-", "fd-")) and x != key)
-            print("AIHubMix catalog OK, listed:", len(ids), "default available:", MODEL in ids)
-            for i in range(0, min(40, len(names)), 4):
-                print("Model IDs:", ", ".join(names[i:i+4]))
-        except HTTPError as err:
-            print("AIHubMix catalog HTTP", err.code, explain(err))
-        except Exception as err:
-            print("AIHubMix catalog unavailable:", type(err).__name__)
+    print(config_error() or f"百炼 {MODEL} 配置已就绪，仅检查本地配置，未发起请求。")

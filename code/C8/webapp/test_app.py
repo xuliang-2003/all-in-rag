@@ -35,36 +35,73 @@ class RecipeTest(unittest.TestCase):
         self.assertEqual(self.search("番茄炒蛋怎么做")[1][0]["name"], "西红柿炒鸡蛋")
         self.assertEqual(self.search("今天天气如何")[1], [])
 
-    @patch("server.urlopen")
-    def test_gateway_notice(self, send):
-        mode, docs = self.search("宫保鸡丁怎么做")
-        api = Budget()
-        send.return_value = BytesIO(b'{"choices":[{"message":{"content":"Sorry, to prevent abuse of free resources..."}}]}')
-        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "mock"}):
-            self.assertTrue(api.answer("菜谱", docs, mode)["blocked"])
-            self.assertIn("试用上限", api.answer("另一道菜", docs, mode)["error"])
-        self.assertFalse(api.cache)
+
+@patch.dict(os.environ, {"DASHSCOPE_API_KEY": "mock", "DASHSCOPE_WORKSPACE_ID": ""})
+class BailianTest(unittest.TestCase):
+    def setUp(self):
+        self.docs = [{"id": "1", "name": "鸡蛋羹", "parts": ["", "鸡蛋", "1 个", "蒸熟", ""]}]
+        self.api = Budget(1)
+
+    @patch("bailian.urlopen")
+    def test_no_fallback_or_invalid_domain(self, send):
+        with patch.dict(os.environ, {"DASHSCOPE_API_KEY": "", "OPENAI_API_KEY": "other"}):
+            self.assertIn("error", self.api.answer("问题", self.docs, "食材"))
+        with patch.dict(os.environ, {"DASHSCOPE_WORKSPACE_ID": "bad.example/path"}):
+            self.assertIn("error", self.api.answer("问题", self.docs, "食材"))
+        self.assertIn("error", self.api.answer("问题", [], "做法"))
+        send.assert_not_called()
+        self.assertEqual(self.api.left, 1)
+
+    @patch("bailian.urlopen")
+    def test_plain(self, send):
+        send.return_value = BytesIO(b'{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}')
+        self.assertEqual(self.api.answer("问题", self.docs, "食材")["answer"], "ok")
+        self.assertTrue(self.api.answer("问题", self.docs, "食材", self.fail)["cached"])
+        self.assertIn("error", self.api.answer("另一个问题", self.docs, "做法"))
+        send.assert_called_once()
+        req = send.call_args.args[0]
+        self.assertEqual(req.full_url, "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions")
+        self.assertEqual(req.get_header("Authorization"), "Bearer mock")
+        self.assertNotIn("Authorization", req.headers)
+        data = json.loads(req.data)
+        self.assertFalse(data["stream"])
+        self.assertFalse(data["enable_thinking"])
+        self.assertEqual(data["model"], "qwen4-max")
+        self.assertEqual(data["max_tokens"], 350)
+        self.assertIn("鸡蛋羹", data["messages"][1]["content"])
+
+    @patch("bailian.urlopen")
+    def test_stream(self, send):
+        send.return_value = BytesIO((': heartbeat\n\ndata: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\n'
+          'data: {"choices":[{"delta":{"content":"鸡"}}]}\r\n\r\n'
+          'data: {"choices":[{"delta":{"content":"蛋"},"finish_reason":"stop"}]}\n'
+          'data: {"choices":[]}\ndata: [DONE]\n').encode())
+        chunks = []
+        with patch.dict(os.environ, {"DASHSCOPE_WORKSPACE_ID": "ws-example"}):
+            result = self.api.answer("问题", self.docs, "做法", chunks.append)
+        self.assertEqual(chunks, ["鸡", "蛋"])
+        self.assertEqual(result["answer"], "鸡蛋")
+        self.assertTrue(self.api.answer("问题", self.docs, "做法")["cached"])
+        req = send.call_args.args[0]
+        self.assertTrue(json.loads(req.data)["stream"])
+        self.assertEqual(req.full_url, "https://ws-example.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions")
         send.assert_called_once()
 
-    @patch("server.urlopen")
-    def test_ai(self, send):
-        mode, docs = self.search("宫保鸡丁怎么做")
-        api = Budget(1)
-        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "", "OPENAI_API_KEY": ""}):
-            self.assertIn("error", api.answer("问题", docs, mode))
-        send.assert_not_called()
-        send.return_value = BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
-        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "mock"}):
-            self.assertFalse(api.answer("问题", docs, mode)["cached"])
-            self.assertTrue(api.answer("问题", docs, mode)["cached"])
-            self.assertIn("error", api.answer("其他问题", docs, mode))
+    @patch("bailian.urlopen")
+    def test_incomplete_not_cached(self, send):
+        send.return_value = BytesIO(b'data: {"choices":[{"delta":{"content":"part"}}]}\n')
+        self.assertIn("error", self.api.answer("问题", self.docs, "食材", lambda x: None))
+        self.assertFalse(self.api.cache)
+        self.assertEqual(self.api.left, 0)
+
+    @patch("bailian.urlopen")
+    def test_private_error(self, send):
+        from urllib.error import HTTPError
+        send.side_effect = HTTPError("url", 401, "private", {}, BytesIO(b'{"error":{"message":"private"}}'))
+        error = self.api.answer("问题", self.docs, "食材")["error"]
+        self.assertNotIn("private", error)
+        self.assertIn("401", error)
         send.assert_called_once()
-        self.assertEqual(send.call_args.args[0].full_url, "https://aihubmix.com/v1/chat/completions")
-        payload = json.loads(send.call_args.args[0].data)
-        self.assertEqual(payload["model"], "coding-glm-5-turbo-free")
-        self.assertFalse(payload["store"])
-        self.assertLessEqual(payload["max_tokens"], 350)
-        self.assertIn("宫保鸡丁", payload["messages"][1]["content"])
 
 
 if __name__ == "__main__":

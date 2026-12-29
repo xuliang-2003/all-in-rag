@@ -18,7 +18,7 @@ const read = k => {try{return JSON.parse(localStorage.getItem('cook-'+k))||[]}ca
 const save = (k,v) => {try{localStorage.setItem('cook-'+k,JSON.stringify(v))}catch{}}
 let saved=read('saved'), recent=read('recent')
 async function api(path,question) {
-  const res=await fetch('/api/'+path,question?{method:'POST',headers:{'Content-Type':'application/json','X-Recipe-App':'1'},body:JSON.stringify({question,provider:'aihubmix'})}:{})
+  const res=await fetch('/api/'+path,question?{method:'POST',headers:{'Content-Type':'application/json','X-Recipe-App':'1'},body:JSON.stringify({question})}:{})
   if(!res.ok) throw Error('连接失败')
   return res.json()
 }
@@ -77,22 +77,49 @@ async function search(q) {
         (mode==='食材'?'<ol class="part0">'+lines(d.parts[1])+'</ol>':'<ol>'+lines(d.parts[3].split('\n').slice(0,4).join('\n'))+'</ol>')+
         '<button class="link" data-open="'+d.id+'">完整步骤与用量 '+icon('arrow')+'</button></section>'
     }
-    out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'用 AIHubMix 解答</button><small>'+(catalog.ai?'仅点击时调用 coding-glm-5-turbo-free · 本次运行剩余 '+catalog.left+' 次':'当前为免费检索 · 未配置 API 密钥')+'</small></div><h3>相关菜谱</h3>'+cards(ids)
+    out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'用千问解答</button>'+
+      '<label><input type="checkbox" id="stream" checked> 流式显示</label>'+
+      '<small>阿里云百炼 · '+esc(catalog.model)+' · 点击后可能计费 · 本次运行剩余 '+catalog.left+' 次</small></div><h3>相关菜谱</h3>'+cards(ids)
     content.innerHTML=out
     if(catalog.notice) $('#ai').textContent=catalog.notice
   } catch {if(request===seq)content.innerHTML='查询失败，请检查服务后重试。'}
 }
-async function ask() {
-  const box=$('#ai'), btn=$('#ask')
-  if(!catalog.ai){box.textContent='请在 Codespaces 个人密钥中添加 AIHUBMIX_API_KEY，授权当前仓库后重启。';return}
-  btn.disabled=true;btn.textContent='正在解答…'
+async function readStream(res,onText) {
+  const reader=res.body.getReader(), decoder=new TextDecoder()
+  let buffer=''
   try {
-    const result=await api('answer',current)
-    catalog.left=result.left??catalog.left
-    if(result.blocked)catalog.notice=result.error
+    for(;;) {
+      const {done,value}=await reader.read()
+      if(done)throw Error('回答中断')
+      buffer+=decoder.decode(value,{stream:true})
+      let end
+      while((end=buffer.indexOf('\n'))>=0) {
+        const record=JSON.parse(buffer.slice(0,end))
+        buffer=buffer.slice(end+1)
+        if(record.done)return record
+        if(typeof record.delta==='string')onText(record.delta)
+      }
+    }
+  } finally {reader.releaseLock()}
+}
+async function ask() {
+  const box=$('#ai'),stream=$('#stream').checked, question=current
+  box.innerHTML='<div class="answer"><strong>千问解答</strong><p></p><small>正在向百炼提问…</small></div>'
+  const text=box.querySelector('p'), status=box.querySelector('small')
+  try {
+    const res=await fetch('/api/answer',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Recipe-App':'1'},
+      body:JSON.stringify({question,provider:'dashscope',stream})})
+    const result=stream&&res.ok?await readStream(res,delta=>{
+      text.textContent+=delta
+      status.textContent='正在生成…'
+    }):await res.json()
+    catalog.left=Math.min(result.left??catalog.left,catalog.left)
     if(result.error){box.textContent=result.error;return}
-    box.innerHTML='<div><strong>AIHubMix 解答</strong><p>'+esc(result.answer||result.error)+'</p><small>'+(result.cached?'已使用缓存 · ':'')+'剩余 '+catalog.left+' 次 · 引用编号对应下方菜谱顺序</small></div>'
-  }catch{box.textContent='连接异常，未自动重试。'}
+    if(result.answer)text.textContent=result.answer
+    if(!text.textContent)throw Error('无正文')
+    status.textContent=(result.cached?'已使用缓存 · ':'')+'剩余 '+catalog.left+' 次 · 引用编号对应下方菜谱顺序'
+  }catch{box.textContent='连接中断，未自动重试。仍可查阅下方菜谱。'}
 }
 function popup(html) {
   $('article').innerHTML=html

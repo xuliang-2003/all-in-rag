@@ -26,13 +26,19 @@ python server.py
 
 试试「推荐几个简单的素菜」「红烧肉需要什么食材」「宫保鸡丁怎么做」。点击菜谱查看用量、步骤和来源路径。收藏和最近 15 条问题保存在此浏览器。关键词限制和难度分类来自菜谱，无法保证过敏原、素食或忌口要求，请核对原料。
 
-AI 解答通过 https://aihubmix.com/v1 接入。优先读取后端环境变量 AIHUBMIX_API_KEY。仅在 xuliang-2003/all-in-rag 的 Codespaces 中兼容以 OPENAI_API_KEY 为名存储的 AIHubMix 密钥。请勿把 OpenAI 官方密钥用于此网关。可在 GitHub 个人 Settings → Codespaces → Codespaces secrets 添加，Repository access 仅选自己的目标仓库，随后重新启动 Codespace。勿将密钥写入源码或聊天。个人密钥适用于该仓库下你的 Codespace，务必只运行可信代码。应用供个人开发使用，不带账户认证。
+## 使用阿里云百炼
 
-浏览、收藏和查菜谱不会请求 AIHubMix。点击查询结果里的 「用 AIHubMix 解答」才会向 AIHubMix 发送当前问题和一至两份相关菜谱节选。模型为 coding-glm-5-turbo-free，每次最多输出 350 tokens，不自动重试。每个后端进程最多发起 5 次请求，失败也计数，成功回答按问题在内存缓存，重启会重置。这不是账户级费用上限。
+在 GitHub 个人 Settings → Codespaces → Codespaces secrets 保存北京地域的 `DASHSCOPE_API_KEY`，仅授权目标仓库，停止再启动 Codespace。可选的 `DASHSCOPE_WORKSPACE_ID` 只填业务空间 ID，不含括号、域名或协议。提供 ID 时使用专属域名，否则走北京公共 DashScope 接入点。密钥只供后端使用。请保持端口私有，勿将密钥粘贴到网页、源码或命令行。
+
+程序使用 Python 标准库调用百炼的 OpenAI 兼容 Chat Completions 接口，模型固定为 `qwen4-max`。查询页面默认勾选「流式显示」，取消勾选则一次性返回全文。点击「用千问解答」会把问题和一至两份菜谱节选发送给百炼，可能产生费用。浏览、收藏和搜索均不请求模型。当前版本不读取旧的 OpenAI 或 AIHubMix 密钥，也不切换供应商。
+
+关闭深度思考，每次最多输出 350 个 token。每个后端进程最多发出 5 次请求，失败也计数，且不自动重试。流式与非流式共享缓存，仅保存完整回答。重启进程清空缓存和次数计数，平台的计费和限额独立计算。
+
+`python check_access.py` 只检查配置是否存在及格式是否有效，不请求远端。`python check_live.py` 测试普通问答，最多触发一次真实调用。单元测试全部使用模拟响应。
+
+接口说明见[北京地域接入信息](https://help.aliyun.com/zh/model-studio/beijing-access-information)和[百炼流式输出](https://help.aliyun.com/zh/model-studio/stream)。
 
 ## 检索实现
-
-若 AIHubMix 将试用上限提示包装成普通回复，后端会暂停新生成请求，不会把提示作为答案保存。账户额度和进程计数独立，重启不能重置平台额度。平台额度可用后再重启服务。
 
 按标题拆分父文档，长段按 228 字窗口切分并重叠 18 字。对子块执行中文单字和双字 BM25 检索与 BGE-small-zh-v1.5 量化 ONNX 向量检索，FAISS 内积排序后用 RRF 融合，归并到完整菜谱。加入别名、类别、食材、难度和精确菜名规则。模型不可用时回退到 BM25，页脚显示实际模式。无原图时使用图标。原图下载仅接受与仓库 Git LFS 指针摘要一致的文件。
 
