@@ -1,5 +1,6 @@
 """Manual model discovery. Do not print keys, headers or raw provider responses."""
 import json
+import re
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -31,8 +32,11 @@ if __name__ == "__main__":
         try:
             with urlopen(req, timeout=15) as res:
                 ids = {row["id"] for row in json.load(res)["data"]}
-            choices = [MODEL, "gpt-4.1-nano", "gpt-4o-mini", "deepseek-chat", "qwen-plus", "qwen-turbo"]
-            print("AIHubMix catalog OK, listed candidates:", [name for name in choices if name in ids])
+            names = sorted(x for x in ids if re.fullmatch(r"[a-zA-Z0-9_./:+-]{1,80}", x)
+                           and not x.startswith(("sk-", "fd-")) and x != key)
+            print("AIHubMix catalog OK, listed:", len(ids), "default available:", MODEL in ids)
+            for i in range(0, min(40, len(names)), 4):
+                print("Model IDs:", ", ".join(names[i:i+4]))
         except HTTPError as err:
             print("AIHubMix catalog HTTP", err.code, explain(err))
         except Exception as err:
