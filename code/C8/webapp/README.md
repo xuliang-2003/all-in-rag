@@ -32,6 +32,8 @@ AI 解答通过 https://aihubmix.com/v1 接入。优先读取后端环境变量 
 
 ## 检索实现
 
+若 AIHubMix 将试用上限提示包装成普通回复，后端会暂停新生成请求，不会把提示作为答案保存。账户额度和进程计数独立，重启不能重置平台额度。平台额度可用后再重启服务。
+
 按标题拆分父文档，长段按 228 字窗口切分并重叠 18 字。对子块执行中文单字和双字 BM25 检索与 BGE-small-zh-v1.5 量化 ONNX 向量检索，FAISS 内积排序后用 RRF 融合，归并到完整菜谱。加入别名、类别、食材、难度和精确菜名规则。模型不可用时回退到 BM25，页脚显示实际模式。无原图时使用图标。原图下载仅接受与仓库 Git LFS 指针摘要一致的文件。
 
 基于 [Datawhale All-in-RAG](https://github.com/datawhalechina/all-in-rag) 第八章改编，沿用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。菜谱与原图来自 [HowToCook](https://github.com/Anduin2017/HowToCook)，模型来自 [Xenova/bge-small-zh-v1.5](https://huggingface.co/Xenova/bge-small-zh-v1.5)。

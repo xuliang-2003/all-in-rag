@@ -28,6 +28,7 @@ class Budget:
         self.left = limit
         self.lock = threading.Lock()
         self.cache = {}
+        self.notice = ""
 
     def answer(self, question, docs, mode):
         key = gateway_key()
@@ -36,6 +37,8 @@ class Budget:
         with self.lock:
             if question in self.cache:
                 return dict(answer=self.cache[question], cached=True, left=self.left)
+            if self.notice:
+                return {"error": self.notice, "left": self.left, "blocked": True}
             if self.left <= 0:
                 return {"error": "本次运行的 AI 请求已用完，仍可免费查阅原文。", "left": 0}
             # Do not send browser history or the full collection. Preserve complete short recipes.
@@ -59,6 +62,11 @@ class Budget:
                     answer = json.load(res)["choices"][0]["message"]["content"].strip()
                 if not answer:
                     raise ValueError()
+                if "to prevent abuse of free resources" in answer.lower() or (
+                        "only try 10 times" in answer.lower() and "aihubmix.com/topup" in answer):
+                    self.notice = ("AIHubMix 提示该账号已达试用上限，未生成答案。"
+                                   "仍可免费查阅下方菜谱。额度恢复后请重启菜谱服务。")
+                    return {"error": self.notice, "left": self.left, "blocked": True}
             except HTTPError as err:
                 return {"error": f"AIHubMix 返回 HTTP {err.code}（{explain(err)}），未重试。请检查密钥、模型权限和额度。",
                         "left": self.left}
@@ -95,6 +103,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(dict(items=[summary(d) for d in kitchen.docs.values()],
                                   featured=kitchen.featured, chunks=len(kitchen.chunks),
                                   dense=kitchen.vectors is not None, ai=bool(gateway_key()),
+                                  notice=budget.notice,
                                   left=budget.left))
         if path in ("/", "/style.css", "/app.js", "/art.svg"):
             file = HERE / ("index.html" if path == "/" else path[1:])

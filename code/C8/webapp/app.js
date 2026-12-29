@@ -79,6 +79,7 @@ async function search(q) {
     }
     out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'用 AIHubMix 解答</button><small>'+(catalog.ai?'仅点击时调用 coding-glm-5-turbo-free · 本次运行剩余 '+catalog.left+' 次':'当前为免费检索 · 未配置 API 密钥')+'</small></div><h3>相关菜谱</h3>'+cards(ids)
     content.innerHTML=out
+    if(catalog.notice) $('#ai').textContent=catalog.notice
   } catch {if(request===seq)content.innerHTML='查询失败，请检查服务后重试。'}
 }
 async function ask() {
@@ -88,6 +89,8 @@ async function ask() {
   try {
     const result=await api('answer',current)
     catalog.left=result.left??catalog.left
+    if(result.blocked)catalog.notice=result.error
+    if(result.error){box.textContent=result.error;return}
     box.innerHTML='<div><strong>AIHubMix 解答</strong><p>'+esc(result.answer||result.error)+'</p><small>'+(result.cached?'已使用缓存 · ':'')+'剩余 '+catalog.left+' 次 · 引用编号对应下方菜谱顺序</small></div>'
   }catch{box.textContent='连接异常，未自动重试。'}
 }

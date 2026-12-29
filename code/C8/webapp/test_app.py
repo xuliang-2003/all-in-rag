@@ -36,6 +36,17 @@ class RecipeTest(unittest.TestCase):
         self.assertEqual(self.search("今天天气如何")[1], [])
 
     @patch("server.urlopen")
+    def test_gateway_notice(self, send):
+        mode, docs = self.search("宫保鸡丁怎么做")
+        api = Budget()
+        send.return_value = BytesIO(b'{"choices":[{"message":{"content":"Sorry, to prevent abuse of free resources..."}}]}')
+        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "mock"}):
+            self.assertTrue(api.answer("菜谱", docs, mode)["blocked"])
+            self.assertIn("试用上限", api.answer("另一道菜", docs, mode)["error"])
+        self.assertFalse(api.cache)
+        send.assert_called_once()
+
+    @patch("server.urlopen")
     def test_ai(self, send):
         mode, docs = self.search("宫保鸡丁怎么做")
         api = Budget(1)
