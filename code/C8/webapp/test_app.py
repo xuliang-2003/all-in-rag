@@ -39,15 +39,16 @@ class RecipeTest(unittest.TestCase):
     def test_ai(self, send):
         mode, docs = self.search("宫保鸡丁怎么做")
         api = Budget(1)
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "", "OPENAI_API_KEY": ""}):
             self.assertIn("error", api.answer("问题", docs, mode))
         send.assert_not_called()
         send.return_value = BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "mock"}):
+        with patch.dict(os.environ, {"AIHUBMIX_API_KEY": "mock"}):
             self.assertFalse(api.answer("问题", docs, mode)["cached"])
             self.assertTrue(api.answer("问题", docs, mode)["cached"])
             self.assertIn("error", api.answer("其他问题", docs, mode))
         send.assert_called_once()
+        self.assertEqual(send.call_args.args[0].full_url, "https://aihubmix.com/v1/chat/completions")
         payload = json.loads(send.call_args.args[0].data)
         self.assertFalse(payload["store"])
         self.assertLessEqual(payload["max_completion_tokens"], 350)

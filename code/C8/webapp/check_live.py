@@ -1,4 +1,4 @@
-"""Manual smoke test. One short OpenAI request, never part of setup or unit tests."""
+"""Manual smoke test. One short AIHubMix request, never part of setup or unit tests."""
 import json
 from urllib.request import Request, urlopen
 
@@ -7,11 +7,11 @@ if __name__ == "__main__":
     question = "西红柿炒鸡蛋需要哪些主要原料？只用一句话回答。"
     with urlopen(url + "catalog", timeout=5) as response:
         state = json.load(response)
-    print("Recipes", len(state["items"]), "BGE", state["dense"], "OpenAI configured", state["ai"])
+    print("Recipes", len(state["items"]), "BGE", state["dense"], "AIHubMix configured", state["ai"])
     for action in ("search", "answer"):
         if action == "answer" and not state["ai"]:
             break
-        request = Request(url + action, data=json.dumps({"question": question}).encode(),
+        request = Request(url + action, data=json.dumps({"question": question, "provider": "aihubmix"}).encode(),
                           headers={"Content-Type": "application/json", "X-Recipe-App": "1"})
         with urlopen(request, timeout=35) as response:
             result = json.load(response)

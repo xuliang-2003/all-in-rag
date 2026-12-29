@@ -18,7 +18,7 @@ const read = k => {try{return JSON.parse(localStorage.getItem('cook-'+k))||[]}ca
 const save = (k,v) => {try{localStorage.setItem('cook-'+k,JSON.stringify(v))}catch{}}
 let saved=read('saved'), recent=read('recent')
 async function api(path,question) {
-  const res=await fetch('/api/'+path,question?{method:'POST',headers:{'Content-Type':'application/json','X-Recipe-App':'1'},body:JSON.stringify({question})}:{})
+  const res=await fetch('/api/'+path,question?{method:'POST',headers:{'Content-Type':'application/json','X-Recipe-App':'1'},body:JSON.stringify({question,provider:'aihubmix'})}:{})
   if(!res.ok) throw Error('连接失败')
   return res.json()
 }
@@ -77,18 +77,18 @@ async function search(q) {
         (mode==='食材'?'<p>'+esc(d.parts[1].split('\n').join('、'))+'</p>':'<ol>'+lines(d.parts[3].split('\n').slice(0,4).join('\n'))+'</ol>')+
         '<button class="link" data-open="'+d.id+'">完整步骤与用量 '+icon('arrow')+'</button></section>'
     }
-    out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'AI 解答</button><small>'+(catalog.ai?'仅点击时调用 OpenAI · 本次运行剩余 '+catalog.left+' 次':'当前为免费检索 · 未配置 API 密钥')+'</small></div><h3>相关菜谱</h3>'+cards(ids)
+    out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'用 AIHubMix 解答</button><small>'+(catalog.ai?'仅点击时调用 gpt-4.1-mini · 本次运行剩余 '+catalog.left+' 次':'当前为免费检索 · 未配置 API 密钥')+'</small></div><h3>相关菜谱</h3>'+cards(ids)
     content.innerHTML=out
   } catch {if(request===seq)content.innerHTML='查询失败，请检查服务后重试。'}
 }
 async function ask() {
   const box=$('#ai'), btn=$('#ask')
-  if(!catalog.ai){box.textContent='请在 Codespaces 个人密钥中添加 OPENAI_API_KEY，授权当前仓库后重启。';return}
+  if(!catalog.ai){box.textContent='请在 Codespaces 个人密钥中添加 AIHUBMIX_API_KEY，授权当前仓库后重启。';return}
   btn.disabled=true;btn.textContent='正在解答…'
   try {
     const result=await api('answer',current)
     catalog.left=result.left??catalog.left
-    box.innerHTML='<div><strong>AI 解答</strong><p>'+esc(result.answer||result.error)+'</p><small>'+(result.cached?'已使用缓存 · ':'')+'剩余 '+catalog.left+' 次 · 引用编号对应下方菜谱顺序</small></div>'
+    box.innerHTML='<div><strong>AIHubMix 解答</strong><p>'+esc(result.answer||result.error)+'</p><small>'+(result.cached?'已使用缓存 · ':'')+'剩余 '+catalog.left+' 次 · 引用编号对应下方菜谱顺序</small></div>'
   }catch{box.textContent='连接异常，未自动重试。'}
 }
 function popup(html) {
