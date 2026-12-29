@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 
 from photos import CACHE, HERE
 from recipes import Kitchen
+from check_access import explain
 
 MODEL = "gpt-4.1-mini"
 
@@ -59,7 +60,7 @@ class Budget:
                 if not answer:
                     raise ValueError()
             except HTTPError as err:
-                return {"error": f"AIHubMix 返回 HTTP {err.code}，未重试。请检查密钥、模型权限和额度。",
+                return {"error": f"AIHubMix 返回 HTTP {err.code}（{explain(err)}），未重试。请检查密钥、模型权限和额度。",
                         "left": self.left}
             except Exception:
                 return {"error": "AI 请求未成功，未自动重试。请检查密钥、网络和账户额度。",

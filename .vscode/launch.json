@@ -11,6 +11,15 @@
       "internalConsoleOptions": "openOnSessionStart"
     },
     {
+      "name": "检查 AIHubMix 模型列表（不生成文本）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/code/C8/webapp/check_access.py",
+      "python": "${workspaceFolder}/code/C8/webapp/.venv/bin/python",
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart"
+    },
+    {
       "name": "验证菜谱问答（至多调用一次 AIHubMix）",
       "type": "debugpy",
       "request": "launch",

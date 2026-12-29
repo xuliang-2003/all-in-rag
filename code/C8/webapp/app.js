@@ -74,7 +74,7 @@ async function search(q) {
       const d=await api('recipe/'+ids[0])
       if(request!==seq)return
       out+='<section class="extract"><h3>'+esc(d.name)+' · '+mode+'</h3>'+
-        (mode==='食材'?'<p>'+esc(d.parts[1].split('\n').join('、'))+'</p>':'<ol>'+lines(d.parts[3].split('\n').slice(0,4).join('\n'))+'</ol>')+
+        (mode==='食材'?'<ol class="part0">'+lines(d.parts[1])+'</ol>':'<ol>'+lines(d.parts[3].split('\n').slice(0,4).join('\n'))+'</ol>')+
         '<button class="link" data-open="'+d.id+'">完整步骤与用量 '+icon('arrow')+'</button></section>'
     }
     out+='<div id="ai"><button class="primary" id="ask">'+icon('spark')+'用 AIHubMix 解答</button><small>'+(catalog.ai?'仅点击时调用 gpt-4.1-mini · 本次运行剩余 '+catalog.left+' 次':'当前为免费检索 · 未配置 API 密钥')+'</small></div><h3>相关菜谱</h3>'+cards(ids)
