@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>尝尝咸淡 · 智能菜谱助手</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="art.svg">
+<script defer src="app.js"></script>
+<body>
+<header><div class="wrap bar">
+<button class="brand" data-page="home"><i data-icon="bowl"></i>尝尝咸淡</button>
+<nav><button data-page="home">问菜谱</button><button data-page="library">菜谱大全</button>
+<button data-page="saved">我的收藏</button></nav>
+<button id="history"><i data-icon="clock"></i>提问历史</button>
+</div></header>
+<main>
+<section id="hero">
+<h1>今天吃什么<span>？</span></h1>
+<p>告诉我冰箱里有什么，或者问一道菜的做法</p>
+<form id="search"><i data-icon="search"></i><input id="query" maxlength="160" autocomplete="off" required aria-label="菜谱问题" placeholder="比如，家里有土豆和牛肉，能做什么？">
+<button class="primary">查菜谱<i data-icon="arrow"></i></button></form>
+<div id="ideas"><button>推荐几个简单的素菜</button><button>宫保鸡丁怎么做？</button><button>红烧肉需要什么食材？</button></div>
+</section>
+<section class="wrap" id="content" aria-live="polite">正在打开菜谱…</section>
+</main>
+<footer class="wrap"><span id="status"></span><span>菜谱来自 HowToCook · All-in-RAG 第八章</span></footer>
+<dialog><button id="close" aria-label="关闭"><i data-icon="close"></i></button><article></article></dialog>
+</body></html>

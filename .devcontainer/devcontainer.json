@@ -1,0 +1,10 @@
+{
+  "name": "尝尝咸淡 · Recipe RAG",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "尝尝咸淡", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "bash code/C8/webapp/setup.sh",
+  "postStartCommand": "bash code/C8/webapp/start.sh"
+}
