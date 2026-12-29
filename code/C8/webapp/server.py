@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 import os
+from urllib.error import HTTPError
 import threading
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -48,6 +49,9 @@ class Budget:
                     answer = json.load(res)["choices"][0]["message"]["content"].strip()
                 if not answer:
                     raise ValueError()
+            except HTTPError as err:
+                return {"error": f"OpenAI 返回 HTTP {err.code}，未重试。请检查密钥、模型权限和额度。",
+                        "left": self.left}
             except Exception:
                 return {"error": "AI 请求未成功，未自动重试。请检查密钥、网络和账户额度。",
                         "left": self.left}
@@ -118,7 +122,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send(dict(mode=mode, ids=ids))
 
 
-if __name__ == "__main__":
+def serve():
+    global kitchen, budget
     kitchen = Kitchen()
     budget = Budget()
     if (CACHE / "model_quantized.onnx").exists():
@@ -127,5 +132,11 @@ if __name__ == "__main__":
             kitchen.vectors = Vectors(kitchen.chunks)
         except Exception as err:
             print("BM25 only:", type(err).__name__, flush=True)
-    print(f"Recipes {len(kitchen.docs)} | BGE {bool(kitchen.vectors)} | http://127.0.0.1:8000", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", 8000), Handler).serve_forever()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 8000), Handler)
+    print(f"Recipes {len(kitchen.docs)} | BGE {bool(kitchen.vectors)} | "
+          f"OpenAI configured {bool(os.getenv('OPENAI_API_KEY'))} | http://127.0.0.1:8000", flush=True)
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    serve()

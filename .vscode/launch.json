@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "启动菜谱服务",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/code/C8/webapp/server.py",
+      "python": "${workspaceFolder}/code/C8/webapp/.venv/bin/python",
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart"
+    },
+    {
+      "name": "验证菜谱问答（至多调用一次 OpenAI）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/code/C8/webapp/check_live.py",
+      "python": "${workspaceFolder}/code/C8/webapp/.venv/bin/python",
+      "console": "internalConsole",
+      "internalConsoleOptions": "openOnSessionStart"
+    }
+  ]
+}
